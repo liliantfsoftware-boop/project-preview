@@ -1,0 +1,21 @@
+﻿<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>项目预览</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#162747;font:14px "Microsoft YaHei",sans-serif;display:grid;place-items:center;min-height:100vh}form{width:min(400px,94vw);padding:36px;background:white;border:1px solid #e0e7f2;border-radius:14px;box-shadow:0 12px 45px #132f640d}small{color:#325fff;font-weight:bold;letter-spacing:2px}h1{font-size:23px;margin:12px 0 28px}input,button{display:block;width:100%;font:inherit;padding:12px;margin-top:10px;border:1px solid #ced8e9;border-radius:6px}button{background:#345fff;color:white;border:0;margin-top:18px;cursor:pointer}button:disabled{opacity:.55}p{min-height:20px;margin:12px 0 0;color:#b43c37}</style>
+<form><small>PROJECT PREVIEW</small><h1>交互原型</h1><label>访问密码<input type="password" autocomplete="off" required autofocus></label><button>解锁预览</button><p role="alert"></p></form>
+<script>
+const form=document.querySelector('form'),msg=document.querySelector('p'),btn=document.querySelector('button'),input=document.querySelector('input');
+async function unlock(password){
+ btn.disabled=true;msg.textContent='正在加载最新版本…';
+ let html;
+ try{
+ const r=await fetch('./data.bin?v='+Date.now(),{cache:'no-store'});
+ if(!r.ok)throw Error();
+ const bytes=new Uint8Array(await r.arrayBuffer());
+ const raw=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);
+ const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:bytes.slice(0,16),iterations:600000,hash:'SHA-256'},raw,{name:'AES-GCM',length:256},false,['decrypt']);
+ const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(16,28)},key,bytes.slice(28));
+ html=await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+ }catch(e){msg.textContent=e.name==='OperationError'?'密码有误或文件已更换，请重试。':'加载失败，请用新版 Chrome 或 Edge 刷新重试。';btn.disabled=false;return}
+ input.value='';document.open();document.write(html);document.close();
+}
+form.onsubmit=e=>{e.preventDefault();unlock(input.value)};
+</script></html>
